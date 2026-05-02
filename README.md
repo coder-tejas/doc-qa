@@ -8,6 +8,8 @@ No cloud APIs. No subscriptions. Everything runs on your machine.
 
 ## How it works
 
+![Architecture diagram](./diagram.png)
+
 ```
 PDF upload
    ↓
