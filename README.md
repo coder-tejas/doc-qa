@@ -218,4 +218,12 @@ Tests run fully offline — no Ollama, no GPU, no real PDF files. The suite cove
 
 ---
 
+## Screenshots
+
+![App screenshot](./img/image.png)
+
 *Built as part of a Webseeder internship assignment.*
+
+## Demo Video
+
+[![Watch the demo](https://img.youtube.com/vi/tPWyCNwP6M0/maxresdefault.jpg)](https://youtu.be/tPWyCNwP6M0)
