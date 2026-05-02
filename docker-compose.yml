@@ -1,0 +1,36 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_URL=http://host.docker.internal:11434
+      - OLLAMA_MODEL=llama3
+      - OLLAMA_TIMEOUT=120
+      - EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+      - CHUNK_SIZE=400
+      - CHUNK_OVERLAP=80
+      - DEFAULT_TOP_K=5
+      - MAX_TOP_K=10
+      - MIN_SIMILARITY_SCORE=0.05
+      - MAX_FILE_SIZE_MB=50
+      - UPLOAD_DIR=/data/uploads
+      - META_DIR=/data/meta
+    volumes:
+      - docqa_data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:8000
+
+volumes:
+  docqa_data:

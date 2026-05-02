@@ -1,0 +1,14 @@
+.git
+.gitignore
+node_modules
+venv
+__pycache__
+*.pyc
+.DS_Store
+*.md
+!frontend/package.json
+!frontend/package-lock.json
+!backend/requirements.txt
+uploads
+meta
+*.env
