@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -10,15 +11,23 @@ from app.config import settings
 from app.routers import ask, upload
 from app.services import embedding_service, llm_service, vector_store_service
 
+logging.basicConfig(
+    level=logging.DEBUG,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure dirs, warm up embedding model, reload persisted indices
+    logger.debug("[main] Starting up...")
     settings.ensure_directories()
     await run_in_threadpool(embedding_service.load_model)
+    logger.debug("[main] Loading persisted FAISS indices...")
     vector_store_service.load_persisted()
+    logger.info(f"[main] Startup complete, {vector_store_service.document_count()} documents indexed")
     yield
-    # Shutdown: nothing to clean up (FAISS indices are already persisted on write)
+    logger.debug("[main] Shutting down...")
 
 
 app = FastAPI(title="DocQA", version="2.0.0", lifespan=lifespan)

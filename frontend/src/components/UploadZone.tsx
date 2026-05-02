@@ -15,13 +15,16 @@ export default function UploadZone({ onUploaded }: Props) {
     const file = accepted[0]
     if (!file) return
 
+    console.debug('[UploadZone] File dropped:', file.name, file.size)
     setStatus('uploading')
     setError('')
 
     try {
       const doc = await uploadPDF(file)
+      console.debug('[UploadZone] Upload successful:', doc)
       onUploaded(doc)
     } catch (e: any) {
+      console.error('[UploadZone] Upload failed:', e.message)
       setStatus('error')
       setError(e.message)
     }

@@ -9,6 +9,7 @@ Sentence-transformer embeddings with:
 
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 from threading import Lock
 
@@ -16,6 +17,8 @@ import numpy as np
 from sentence_transformers import SentenceTransformer
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 _model: SentenceTransformer | None = None
 _lock = Lock()
@@ -26,7 +29,9 @@ def load_model() -> SentenceTransformer:
     if _model is None:
         with _lock:
             if _model is None:
+                logger.debug(f"[embedding] Loading model: {settings.embedding_model}")
                 _model = SentenceTransformer(settings.embedding_model)
+                logger.debug(f"[embedding] Model loaded successfully")
     return _model
 
 
@@ -39,6 +44,7 @@ def _normalize(vectors: np.ndarray) -> np.ndarray:
 def encode_batch(texts: list[str]) -> np.ndarray:
     if not texts:
         raise ValueError("Cannot embed an empty list.")
+    logger.debug(f"[embedding] Encoding batch of {len(texts)} texts")
     model = load_model()
     vectors = model.encode(
         texts,
@@ -46,13 +52,16 @@ def encode_batch(texts: list[str]) -> np.ndarray:
         convert_to_numpy=True,
         show_progress_bar=False,
     )
-    return _normalize(np.asarray(vectors, dtype="float32"))
+    result = _normalize(np.asarray(vectors, dtype="float32"))
+    logger.debug(f"[embedding] Encoded {len(texts)} texts, vector shape: {result.shape}")
+    return result
 
 
 def encode_single(text: str) -> np.ndarray:
     stripped = text.strip()
     if not stripped:
         raise ValueError("Query must not be empty.")
+    logger.debug(f"[embedding] Encoding single text: {stripped[:50]}...")
     return _encode_cached(stripped).copy()
 
 

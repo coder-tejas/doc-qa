@@ -33,6 +33,7 @@ export default function ChatPanel({ docId, filename }: Props) {
     const q = input.trim()
     if (!q || loading) return
 
+    console.debug('[ChatPanel] Sending question:', q)
     const userMsg: Message = { id: crypto.randomUUID(), role: 'user', content: q }
     const assistantId = crypto.randomUUID()
     const assistantMsg: Message = {
@@ -48,6 +49,7 @@ export default function ChatPanel({ docId, filename }: Props) {
 
     const cancel = streamQuestion(docId, q, {
       onToken: (token) => {
+        console.debug('[ChatPanel] Token received:', token)
         setMessages(prev =>
           prev.map(m =>
             m.id === assistantId ? { ...m, content: m.content + token } : m
@@ -55,11 +57,13 @@ export default function ChatPanel({ docId, filename }: Props) {
         )
       },
       onSources: (sources) => {
+        console.debug('[ChatPanel] Sources received:', sources.length)
         setMessages(prev =>
           prev.map(m => (m.id === assistantId ? { ...m, sources } : m))
         )
       },
       onDone: () => {
+        console.debug('[ChatPanel] Stream complete')
         setMessages(prev =>
           prev.map(m => (m.id === assistantId ? { ...m, streaming: false } : m))
         )
@@ -67,6 +71,7 @@ export default function ChatPanel({ docId, filename }: Props) {
         inputRef.current?.focus()
       },
       onError: (msg) => {
+        console.error('[ChatPanel] Stream error:', msg)
         setMessages(prev =>
           prev.map(m =>
             m.id === assistantId

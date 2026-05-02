@@ -21,17 +21,22 @@ export interface AskResponse {
 }
 
 export async function uploadPDF(file: File): Promise<UploadResponse> {
+  console.debug('[api] Uploading PDF:', file.name, file.size)
   const form = new FormData()
   form.append('file', file)
   const res = await fetch(`${BASE}/upload`, { method: 'POST', body: form })
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: 'Upload failed' }))
+    console.error('[api] Upload failed:', err.detail ?? 'Upload failed')
     throw new Error(err.detail ?? 'Upload failed')
   }
-  return res.json()
+  const data = await res.json()
+  console.debug('[api] Upload success:', data)
+  return data
 }
 
 export async function deleteDocument(doc_id: string): Promise<void> {
+  console.debug('[api] Deleting document:', doc_id)
   await fetch(`${BASE}/document/${doc_id}`, { method: 'DELETE' })
 }
 
@@ -56,11 +61,13 @@ export function streamQuestion(
   }
 ): () => void {
   const url = `${BASE}/ask/stream?${new URLSearchParams({ doc_id, question, top_k: '5' })}`
+  console.debug('[api] Opening SSE stream:', url)
   const es = new EventSource(url)
 
   es.onmessage = (e) => {
     const raw = e.data
     if (raw === '[DONE]') {
+      console.debug('[api] SSE stream done')
       es.close()
       onDone()
       return
@@ -68,13 +75,17 @@ export function streamQuestion(
     try {
       const payload = JSON.parse(raw)
       if (payload.token !== undefined) onToken(payload.token)
-      if (payload.sources !== undefined) onSources(payload.sources)
+      if (payload.sources !== undefined) {
+        console.debug('[api] SSE sources:', payload.sources.length)
+        onSources(payload.sources)
+      }
     } catch {
       // non-JSON line, ignore
     }
   }
 
   es.onerror = () => {
+    console.error('[api] SSE error')
     es.close()
     onError('Connection lost. Is the server running?')
   }

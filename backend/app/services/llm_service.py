@@ -77,17 +77,20 @@ def _extractive(chunks: list[dict]) -> str:
 # -----------------------------------------------------------------------
 
 async def generate_answer(question: str, chunks: list[dict]) -> str:
+    logger.debug(f"[llm] Generating answer for question: {question[:50]}... with {len(chunks)} chunks")
     prompt = _build_prompt(question, chunks)
     payload = _ollama_payload(prompt, stream=False)
 
     try:
         async with httpx.AsyncClient(timeout=settings.ollama_timeout) as client:
+            logger.debug(f"[llm] Calling Ollama at {settings.ollama_url}")
             resp = await client.post(
                 f"{settings.ollama_url.rstrip('/')}/api/generate",
                 json=payload,
             )
             resp.raise_for_status()
             answer = resp.json().get("response", "").strip()
+            logger.debug(f"[llm] Received answer: {answer[:100]}...")
             return answer or REFUSAL
     except httpx.RequestError:
         logger.warning("Ollama unreachable — using extractive fallback.")
@@ -107,11 +110,13 @@ async def stream_answer(question: str, chunks: list[dict]):
     Yields: data: {"token": "..."}\n\n  for each token
             data: [DONE]\n\n            at end
     """
+    logger.debug(f"[llm] Streaming answer for question: {question[:50]}... with {len(chunks)} chunks")
     prompt = _build_prompt(question, chunks)
     payload = _ollama_payload(prompt, stream=True)
 
     try:
         async with httpx.AsyncClient(timeout=settings.ollama_timeout) as client:
+            logger.debug(f"[llm] Streaming from Ollama at {settings.ollama_url}")
             async with client.stream(
                 "POST",
                 f"{settings.ollama_url.rstrip('/')}/api/generate",
@@ -128,6 +133,7 @@ async def stream_answer(question: str, chunks: list[dict]):
                         continue
 
                     if chunk.get("error"):
+                        logger.warning(f"[llm] Ollama returned error: {chunk.get('error')}")
                         yield _sse({"token": _extractive(chunks)})
                         yield "data: [DONE]\n\n"
                         return
@@ -137,6 +143,7 @@ async def stream_answer(question: str, chunks: list[dict]):
                         yield _sse({"token": token})
 
                     if chunk.get("done"):
+                        logger.debug(f"[llm] Stream complete")
                         yield "data: [DONE]\n\n"
                         return
 

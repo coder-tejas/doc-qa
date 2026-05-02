@@ -60,6 +60,7 @@ def create_index(
     if vectors.shape[0] == 0:
         raise ValueError("Cannot index an empty document.")
 
+    logger.debug(f"[vector_store] Creating index for doc_id={doc_id[:8]}, {len(chunks)} chunks, dim={vectors.shape[1]}")
     prepared = np.asarray(vectors, dtype="float32")
     dim = prepared.shape[1]
     index = faiss.IndexFlatIP(dim)  # inner product on L2-normed = cosine similarity
@@ -82,6 +83,7 @@ def create_index(
 
 
 def search(doc_id: str, query_vector: np.ndarray, k: int) -> list[dict]:
+    logger.debug(f"[vector_store] Searching doc_id={doc_id[:8]}, k={k}")
     with _lock:
         index = _indices.get(doc_id)
         chunks = _chunk_stores.get(doc_id)
@@ -99,6 +101,8 @@ def search(doc_id: str, query_vector: np.ndarray, k: int) -> list[dict]:
             continue
         results.append({**chunks[idx], "score": float(score)})
 
+    top_score = results[0].get("score", 0) if results else 0
+    logger.debug(f"[vector_store] Search returned {len(results)} results, top_score={top_score:.4f}")
     return results
 
 
@@ -141,11 +145,14 @@ def _persist(doc_id: str, index: faiss.Index, chunks: list[dict], meta: dict) ->
         json.dumps({"meta": meta, "chunks": chunks}, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    logger.debug(f"[vector_store] Persisted index and metadata for doc_id={doc_id[:8]}")
 
 
 def load_persisted() -> None:
     """Called at startup — reloads all previously indexed documents."""
+    logger.debug(f"[vector_store] Loading persisted indices from {settings.meta_dir}")
     if not settings.meta_dir.exists():
+        logger.debug("[vector_store] No meta directory, skipping load")
         return
 
     for json_file in settings.meta_dir.glob("*.json"):

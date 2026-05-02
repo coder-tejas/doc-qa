@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from app.models.schemas import UploadResponse
 from app.services import embedding_service, pdf_service, vector_store_service
 
 router = APIRouter(tags=["documents"])
+logger = logging.getLogger(__name__)
 
 
 @router.post("/upload", response_model=UploadResponse)
@@ -22,6 +24,7 @@ async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
     doc_id = str(uuid.uuid4())
     settings.ensure_directories()
     dest: Path = settings.upload_dir / f"{doc_id}.pdf"
+    logger.debug(f"[upload] Starting upload for {filename}, doc_id={doc_id[:8]}")
 
     # Stream to disk with size check
     total = 0
@@ -43,6 +46,7 @@ async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
         dest.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
+    logger.debug(f"[upload] File saved, size={total} bytes, extracting pages...")
     try:
         pages = await run_in_threadpool(pdf_service.extract_pages, dest)
         if not pages:
@@ -50,9 +54,12 @@ async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
                 "No extractable text found. The PDF may be scanned — try OCR preprocessing."
             )
 
+        logger.debug(f"[upload] Extracted {len(pages)} pages, chunking...")
         chunks = pdf_service.chunk_pages(doc_id, pages)
+        logger.debug(f"[upload] Created {len(chunks)} chunks, encoding vectors...")
         vectors = await run_in_threadpool(embedding_service.encode_batch, [c["text"] for c in chunks])
 
+        logger.debug(f"[upload] Creating FAISS index for doc_id={doc_id[:8]}...")
         vector_store_service.create_index(
             doc_id=doc_id,
             vectors=vectors,

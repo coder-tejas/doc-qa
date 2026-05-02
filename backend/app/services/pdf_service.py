@@ -9,12 +9,15 @@ Each chunk keeps its source page number — this is what lets us show
 
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
 
 import pdfplumber
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class PDFProcessingError(Exception):
@@ -31,6 +34,7 @@ class EmptyPDFError(PDFProcessingError):
 
 def extract_pages(pdf_path: Path) -> list[dict]:
     """Return a list of {page, text} dicts for each non-empty page."""
+    logger.debug(f"[pdf_service] Extracting pages from {pdf_path}")
     try:
         pages = []
         with pdfplumber.open(pdf_path) as pdf:
@@ -39,6 +43,7 @@ def extract_pages(pdf_path: Path) -> list[dict]:
                 cleaned = _clean(raw)
                 if cleaned:
                     pages.append({"page": i, "text": cleaned})
+        logger.debug(f"[pdf_service] Extracted {len(pages)} non-empty pages")
         return pages
     except Exception as exc:
         raise PDFProcessingError(f"Could not read PDF: {exc}") from exc
@@ -68,6 +73,7 @@ def chunk_pages(doc_id: str, pages: list[dict]) -> list[dict]:
     Sentence-aware sliding window chunking.
     Each chunk: {chunk_id, doc_id, page, text}
     """
+    logger.debug(f"[pdf_service] Chunking {len(pages)} pages, chunk_size={settings.chunk_size}, overlap={settings.chunk_overlap}")
     chunks: list[dict] = []
     idx = 0
 
@@ -105,6 +111,7 @@ def chunk_pages(doc_id: str, pages: list[dict]) -> list[dict]:
             })
             idx += 1
 
+    logger.debug(f"[pdf_service] Created {len(chunks)} chunks from {len(pages)} pages")
     return chunks
 
 
